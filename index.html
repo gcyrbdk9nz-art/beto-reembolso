@@ -622,11 +622,16 @@ function reembolso(tipo,valorNota){const t=tipoInfo(tipo);const v=Math.round((+v
   if(!t||!t.lim) return {valor:v,limitado:false};const lim=limite(t.lim);return v>lim?{valor:lim,limitado:true,lim}:{valor:v,limitado:false,lim}}
 function carregarPerfilNaTela(){const p=perfil();document.querySelectorAll("[data-p]").forEach(i=>{i.value=p[i.dataset.p]||""})}
 function abrirPerfil(v){$("perfil").hidden=!v;if(v){carregarPerfilNaTela();$("perfil").scrollIntoView({behavior:"auto",block:"start"})}}
-document.querySelectorAll("[data-p]").forEach(i=>i.addEventListener("input",()=>{const p=perfil();p[i.dataset.p]=i.value.trim();if(p.demo&&i.dataset.p!=="limAlmoco"&&i.dataset.p!=="limJantar")delete p.demo;salvarPerfil(p);atualizarRegra();renderHeroMini()}));
+function gravarCampoPerfil(i){const p=perfil();const v=i.value.trim();if((p[i.dataset.p]||"")===v)return;p[i.dataset.p]=v;if(p.demo&&i.dataset.p!=="limAlmoco"&&i.dataset.p!=="limJantar")delete p.demo;salvarPerfil(p);atualizarRegra();renderHeroMini()}
+function gravarPerfilTodo(){document.querySelectorAll("[data-p]").forEach(gravarCampoPerfil)}
+/* grava a cada letra e também quando o iPhone preenche sozinho, ao sair do campo e ao fechar o app */
+document.querySelectorAll("[data-p]").forEach(i=>{for(const ev of ["input","change","blur","keyup"]) i.addEventListener(ev,()=>gravarCampoPerfil(i))});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&!$("perfil").hidden)gravarPerfilTodo()});
+window.addEventListener("pagehide",()=>{if(!$("perfil").hidden)gravarPerfilTodo()});
 $("p-cpf").addEventListener("blur",e=>{const d=onlyDigits(e.target.value);if(d.length===11){e.target.value=d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$3-$4");e.target.dispatchEvent(new Event("input"))}});
 for(const id of ["p-limA","p-limJ"]) $(id).addEventListener("blur",e=>{const v=parseMoney(e.target.value);if(isFinite(v)){e.target.value=moneyStr(v);e.target.dispatchEvent(new Event("input"))}});
 $("btnDados").onclick=()=>abrirPerfil($("perfil").hidden);
-$("perfilOk").onclick=()=>{abrirPerfil(false);toast("Dados salvos neste celular");window.scrollTo({top:0,behavior:"auto"})};
+$("perfilOk").onclick=()=>{gravarPerfilTodo();abrirPerfil(false);toast("Dados salvos neste celular");window.scrollTo({top:0,behavior:"auto"})};
 function renderHeroMini(){const m=$("heroMini");m.textContent="";
   for(const t of [`Almoço até ${brl(limite("limAlmoco"))}`,`Jantar até ${brl(limite("limJantar"))}`]){const s=document.createElement("span");s.textContent=t;m.append(s)}}
 
@@ -1232,6 +1237,7 @@ window.__test.carregarExemplos=carregarExemplos;
    salva os dados neste aparelho. Nada disso fica no código. */
 (function(){try{const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.replace(/^#/,""));
   const CH=["nome","email","cargo","cpf","placa","depto","supervisor","agencia","conta","banco","empresa","end1","end2","fone"];
+  const chave=CH.map(k=>k+"="+(q.get(k)||h.get(k)||"")).join("&");if(!/=[^&]/.test(chave)||lsGet("linkAplicado")===chave) return;lsSet("linkAplicado",chave);
   const p=perfil();let mud=[];
   for(const k of CH){let v=(q.get(k)||h.get(k)||"").trim();if(!v) continue;
     if(k==="email"&&!/^[^@\s]+@[^@\s]+\.[^@\s]+([,;\s]+[^@\s]+@[^@\s]+\.[^@\s]+)*$/.test(v)) continue;
