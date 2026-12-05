@@ -191,6 +191,13 @@ body.digitando .tabbar,body.digitando #toast{display:none}
       </div>
     </div>
     <div class="sub">
+      <h3>Envio por e-mail</h3>
+      <div class="grid">
+        <div class="f full"><label for="p-email">E-mail para onde enviar</label><input id="p-email" data-p="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="nome@empresa.com.br"></div>
+      </div>
+      <p class="note" style="margin:0">Usado no botão “Enviar por e-mail”. Separe vários com vírgula.</p>
+    </div>
+    <div class="sub">
       <h3>Limites de refeição</h3>
       <div class="grid">
         <div class="f"><label for="p-limA">Almoço até (R$)</label><input id="p-limA" data-p="limAlmoco" class="money" inputmode="decimal" placeholder="45,00"></div>
@@ -262,8 +269,17 @@ body.digitando .tabbar,body.digitando #toast{display:none}
       </div>
       <p class="note" style="margin:0">De/Até em branco: o app usa a primeira e a última data das despesas. Data do relatório: hoje.</p>
     </div>
+    <button class="primary" type="button" id="mail" disabled>Enviar por e-mail</button>
+    <div id="mailBox" class="alert" hidden style="background:#0d0d0d;border-color:rgba(255,255,255,.35)">
+      <div id="mailTxt" style="margin-bottom:10px"></div>
+      <div class="row"><button type="button" class="primary" id="mailGo">Abrir o e-mail</button><button type="button" id="mailCancel">Cancelar</button></div>
+    </div>
+    <div id="mailFeito" class="alert" hidden style="background:#0d0d0d;border-color:rgba(255,255,255,.35)">
+      <div style="margin-bottom:10px">Enviou? Marque estas despesas como enviadas para não mandar de novo.</div>
+      <div class="row"><button type="button" class="primary" id="mailMarcar">Marcar como enviadas</button><button type="button" id="mailNao">Agora não</button></div>
+    </div>
     <div class="row">
-      <button class="primary" type="button" id="xlsx" disabled>Baixar planilha (.xlsx)</button>
+      <button type="button" id="xlsx" disabled>Baixar planilha (.xlsx)</button>
       <button type="button" id="zip" disabled>Planilha + fotos (.zip)</button>
     </div>
     <div id="dlMsg" class="alert" hidden></div>
@@ -859,7 +875,8 @@ function render(){
   $("totalLbl").textContent=filtrado?`Total (${vis.length} de ${items.length})`:"Total";
   $("empty").hidden=items.length>0; $("totalRow").hidden=!vis.length; $("semRes").hidden=!(items.length&&!vis.length);
   $("filtros").hidden=items.length<4&&!filtrado;
-  $("xlsx").disabled=!vis.length; $("zip").disabled=!vis.some(i=>i.foto);
+  $("xlsx").disabled=!vis.length; $("zip").disabled=!vis.some(i=>i.foto); $("mail").disabled=!vis.length;
+  $("mail").textContent=filtrado&&vis.length?`Enviar por e-mail (${vis.length})`:"Enviar por e-mail";
   $("xlsx").textContent=filtrado&&vis.length?`Baixar planilha (${vis.length})`:"Baixar planilha (.xlsx)";
   $("zip").textContent=filtrado&&vis.length?`Planilha + fotos (${vis.length})`:"Planilha + fotos (.zip)";
   $("limpar").hidden=!items.length||!$("limparBox").hidden; if(!items.length) $("limparBox").hidden=true;
@@ -1083,6 +1100,54 @@ async function salvarArquivo(filename,data){
 }
 
 const nomeArq=(items,ext)=>`Reembolso-Beto-${periodoNome(items)}.${ext}`;
+/* ---------- Enviar por e-mail ----------
+   iPhone: a folha de compartilhar leva a planilha e as fotos como anexo, mas a web não consegue preencher o "Para".
+   Por isso o endereço salvo é copiado e a pessoa só cola. (mailto: preenche o "Para", mas não leva anexo.) */
+let envio=null;
+const emails=()=>String(perfil().email||"").split(/[,;\s]+/).filter(e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+$("mail").onclick=async()=>{
+  $("dlMsg").hidden=true;$("mailFeito").hidden=true;const items=visiveis();if(!items.length) return;
+  const b=$("mail"),old=b.textContent;b.disabled=true;b.textContent="Preparando anexos…";
+  try{
+    const files=[new File([buildXlsx(items)],nomeArq(items,"xlsx"),{type:MIME.xlsx})];let falhou=0;
+    for(const it of items){if(!it.foto) continue;
+      try{const bl=await DB.getFoto(it.foto.id);if(!bl) throw 0;files.push(new File([bl],nomeFoto(it),{type:"image/jpeg"}))}catch(e){falhou++}}
+    const R=dadosRelatorio(items),total=items.reduce((s,i)=>s+(+i.valor||0),0),p=perfil();
+    const assunto=`Reembolso de despesas ${fmtDate(R.de)} a ${fmtDate(R.ate)}${p.nome?" - "+p.nome:""}`;
+    const texto=`Olá,\n\nSegue o reembolso de despesas de ${fmtDate(R.de)} a ${fmtDate(R.ate)}: ${items.length} ${items.length===1?"despesa":"despesas"}, total ${brl(total)}.\nEm anexo, a planilha${files.length>1?" e as fotos das notas":""}.\n\n${p.nome||""}`.trim();
+    envio={items,files,assunto,texto,para:emails()};
+    const nf=files.length-1;
+    $("mailTxt").innerHTML="";
+    const t=document.createElement("div");
+    t.append(`Pronto: planilha${nf?` + ${nf} ${nf===1?"foto":"fotos"}`:""} (${brl(total)}). `);
+    if(envio.para.length){const bb=document.createElement("b");bb.textContent=envio.para.join(", ");t.append("Ao abrir o e-mail, o endereço ",bb," já estará copiado: toque no campo ");const pp=document.createElement("b");pp.textContent="Para";t.append(pp," e em ");const cc=document.createElement("b");cc.textContent="Colar";t.append(cc,".")}
+    else t.append("Dica: salve o e-mail de destino em Meus dados (bonequinho no topo) para ele ficar copiado na hora de enviar.");
+    if(falhou) t.append(` ${falhou} foto(s) não puderam ser incluídas.`);
+    $("mailTxt").append(t);$("mailBox").hidden=false;$("mailBox").scrollIntoView({block:"center"});
+  }catch(e){console.error(e);showDl("Não consegui preparar o e-mail.",true)}
+  finally{b.textContent=old;b.disabled=false}
+};
+$("mailCancel").onclick=()=>{$("mailBox").hidden=true;envio=null};
+$("mailGo").onclick=()=>{
+  if(!envio) return;const e=envio;
+  // tudo no mesmo toque: copiar o endereço e abrir a folha de compartilhar
+  if(e.para.length&&navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(e.para.join(", ")).catch(()=>{});
+  const pronto=()=>{$("mailBox").hidden=true;$("mailFeito").hidden=false};
+  if(navigator.canShare&&navigator.canShare({files:e.files})){
+    navigator.share({files:e.files,title:e.assunto,text:e.texto}).then(pronto).catch(err=>{if(!err||err.name!=="AbortError"){console.warn(err);showDl("Não consegui abrir o compartilhamento. Use “Planilha + fotos”.",true)}});
+    return;
+  }
+  // computador: baixa os anexos e abre o e-mail com Para, assunto e texto (anexe os arquivos baixados)
+  (async()=>{
+    if(e.files.length>1){const fs=[];for(const f of e.files)fs.push({name:f.name.endsWith(".xlsx")?f.name:"FOTOS/"+f.name,data:new Uint8Array(await f.arrayBuffer())});await salvarArquivo(nomeArq(e.items,"zip"),zip(fs))}
+    else await salvarArquivo(e.files[0].name,new Uint8Array(await e.files[0].arrayBuffer()));
+    location.href=`mailto:${encodeURIComponent(e.para.join(","))}?subject=${encodeURIComponent(e.assunto)}&body=${encodeURIComponent(e.texto+"\n\n(Anexe o arquivo baixado.)")}`;
+    pronto();
+  })();
+};
+$("mailMarcar").onclick=async()=>{const ids=(envio&&envio.items||[]).map(i=>i.id);for(const id of ids){try{await store.update(id,{status:"Enviada"})}catch(e){}}
+  $("mailFeito").hidden=true;envio=null;toast(`${ids.length} marcada(s) como enviada(s)`)};
+$("mailNao").onclick=()=>{$("mailFeito").hidden=true;envio=null};
 $("xlsx").onclick=async()=>{
   $("dlMsg").hidden=true; const items=visiveis();
   let data; try{data=buildXlsx(items)}catch(e){console.error(e);showDl("Não consegui gerar a planilha.",true);return}
@@ -1120,7 +1185,7 @@ for(const id of ["cam","gal"]) $(id).addEventListener("change",e=>{const f=e.tar
 const PERFIL_DEMO={demo:true,nome:"ROBERTO EXEMPLO DA SILVA",cargo:"AUDITOR",cpf:"000.000.000-00",placa:"ABC1D23",depto:"AUDITORIA",supervisor:"CARLOS MODELO",
   agencia:"0000",conta:"00000-0",banco:"BANCO EXEMPLO",empresa:"Empresa Exemplo S.A.",end1:"RUA FICTÍCIA, 100",end2:"CENTRO - CIDADE EXEMPLO/UF - CEP 00000-000",fone:"(00) 0000-0000"};
 async function carregarExemplos(){
-  const p=perfil();if(!p.nome)salvarPerfil({...PERFIL_DEMO,limAlmoco:p.limAlmoco||"",limJantar:p.limJantar||""});
+  const p=perfil();if(!p.nome)salvarPerfil({...PERFIL_DEMO,limAlmoco:p.limAlmoco||"",limJantar:p.limJantar||"",email:p.email||""});
   const d0=new Date();const dia=n=>{const d=new Date(d0);d.setDate(d.getDate()-n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
   const L=[
     [9,"Combustível","AUTO POSTO ESTRADA REAL",180.00,"COMBUSTÍVEL IDA/VOLTA AEROPORTO"],
@@ -1144,7 +1209,7 @@ async function carregarExemplos(){
 }
 $("demoBtn").onclick=carregarExemplos;
 $("demoSair").onclick=async()=>{await apagarVarias(store.items.filter(i=>i.demo),"Exemplos apagados");
-  if(perfil().demo){const p=perfil();salvarPerfil({limAlmoco:p.limAlmoco||"",limJantar:p.limJantar||""})}
+  if(perfil().demo){const p=perfil();salvarPerfil({limAlmoco:p.limAlmoco||"",limJantar:p.limJantar||"",email:p.email||""})}
   const rl=rel();if(/^EXEMPLO:/.test(rl.obs||"")){rl.obs="";lsSet("relatorio",JSON.stringify(rl));$("r-obs").value=""}};
 window.__test.carregarExemplos=carregarExemplos;
 
