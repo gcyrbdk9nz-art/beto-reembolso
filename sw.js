@@ -1,5 +1,5 @@
 // Beto Reembolso — offline support. Bump VERSION on every release.
-const VERSION = "beto-v7-copiar";
+const VERSION = "beto-v8-assunto-fixo";
 const CORE = [
   "./", "index.html", "manifest.webmanifest",
   "icons/icon-192-b1.png", "icons/icon-512-b1.png", "icons/apple-touch-icon-b1.png", "icons/logo-b1.png",

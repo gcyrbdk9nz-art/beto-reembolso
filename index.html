@@ -1126,7 +1126,7 @@ $("mail").onclick=async()=>{
     for(const it of items){if(!it.foto) continue;
       try{const bl=await DB.getFoto(it.foto.id);if(!bl) throw 0;files.push(new File([bl],nomeFoto(it),{type:"image/jpeg"}))}catch(e){falhou++}}
     const R=dadosRelatorio(items),total=items.reduce((s,i)=>s+(+i.valor||0),0),p=perfil();
-    const assunto=`Reembolso de despesas ${fmtDate(R.de)} a ${fmtDate(R.ate)}${p.nome?" - "+p.nome:""}`;
+    const assunto="Reembolso despesas de viagens corporativas";
     const texto=`Olá,\n\nSegue o reembolso de despesas de ${fmtDate(R.de)} a ${fmtDate(R.ate)}: ${items.length} ${items.length===1?"despesa":"despesas"}, total ${brl(total)}.\nEm anexo, a planilha${files.length>1?" e as fotos das notas":""}.\n\n${p.nome||""}`.trim();
     envio={items,files,assunto,texto,para:emails()};
     const nf=files.length-1;
