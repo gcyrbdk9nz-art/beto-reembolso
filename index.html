@@ -1228,10 +1228,16 @@ window.__test.carregarExemplos=carregarExemplos;
   $("installOk").onclick=()=>{lsSet("installOk","1");$("install").hidden=true};
   window.addEventListener("appinstalled",()=>{$("install").hidden=true});
 })();
-/* Link de configuração: ?email=... (ou #email=...) salva o e-mail de envio neste aparelho. O endereço não fica no código. */
+/* Link de configuração: ?nome=...&email=... (e cargo, cpf, placa, depto, supervisor, agencia, conta, banco, empresa, end1, end2, fone)
+   salva os dados neste aparelho. Nada disso fica no código. */
 (function(){try{const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.replace(/^#/,""));
-  const em=(q.get("email")||h.get("email")||"").trim();
-  if(em&&/^[^@\s]+@[^@\s]+\.[^@\s]+([,;\s]+[^@\s]+@[^@\s]+\.[^@\s]+)*$/.test(em)){const p=perfil();if(p.email!==em){p.email=em;salvarPerfil(p);setTimeout(()=>toast("E-mail de envio salvo: "+em),600)}}
+  const CH=["nome","email","cargo","cpf","placa","depto","supervisor","agencia","conta","banco","empresa","end1","end2","fone"];
+  const p=perfil();let mud=[];
+  for(const k of CH){let v=(q.get(k)||h.get(k)||"").trim();if(!v) continue;
+    if(k==="email"&&!/^[^@\s]+@[^@\s]+\.[^@\s]+([,;\s]+[^@\s]+@[^@\s]+\.[^@\s]+)*$/.test(v)) continue;
+    if(k==="nome") v=v.toUpperCase();
+    if(p[k]!==v){p[k]=v;mud.push(k)}}
+  if(mud.length){delete p.demo;salvarPerfil(p);setTimeout(()=>toast(mud.includes("nome")?`Olá, ${p.nome.split(" ")[0][0]+p.nome.split(" ")[0].slice(1).toLowerCase()}! Seus dados foram salvos.`:"Dados salvos neste celular"),600)}
 }catch(e){}})();
 renderHeroMini();store.init().then(()=>{if(!perfil().nome&&!store.items.length)abrirPerfil(false)});
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(e=>console.warn(e)))}
