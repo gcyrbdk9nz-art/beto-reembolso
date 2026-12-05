@@ -1228,6 +1228,11 @@ window.__test.carregarExemplos=carregarExemplos;
   $("installOk").onclick=()=>{lsSet("installOk","1");$("install").hidden=true};
   window.addEventListener("appinstalled",()=>{$("install").hidden=true});
 })();
+/* Link de configuração: ?email=... (ou #email=...) salva o e-mail de envio neste aparelho. O endereço não fica no código. */
+(function(){try{const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.replace(/^#/,""));
+  const em=(q.get("email")||h.get("email")||"").trim();
+  if(em&&/^[^@\s]+@[^@\s]+\.[^@\s]+([,;\s]+[^@\s]+@[^@\s]+\.[^@\s]+)*$/.test(em)){const p=perfil();if(p.email!==em){p.email=em;salvarPerfil(p);setTimeout(()=>toast("E-mail de envio salvo: "+em),600)}}
+}catch(e){}})();
 renderHeroMini();store.init().then(()=>{if(!perfil().nome&&!store.items.length)abrirPerfil(false)});
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(e=>console.warn(e)))}
 /* Hide the floating bottom bar while the keyboard is open (it covered the fields on iPhone) */
