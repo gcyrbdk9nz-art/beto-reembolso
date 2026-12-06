@@ -1,9 +1,9 @@
 // Beto Reembolso — offline support. Bump VERSION on every release.
-const VERSION = "beto-v8-assunto-fixo";
+const VERSION = "beto-v9-escanear";
 const CORE = [
   "./", "index.html", "manifest.webmanifest",
   "icons/icon-192-b1.png", "icons/icon-512-b1.png", "icons/apple-touch-icon-b1.png", "icons/logo-b1.png",
-  "vendor/jsQR.js", "vendor/pdf.min.js", "vendor/pdf.worker.min.js",
+  "scanner.js", "vendor/jsQR.js", "vendor/pdf.min.js", "vendor/pdf.worker.min.js",
   "vendor/tesseract/tesseract.min.js", "vendor/tesseract/worker.min.js",
   "vendor/tesseract/tesseract-core-simd-lstm.wasm.js", "vendor/tesseract/tesseract-core-lstm.wasm.js",
   "vendor/tesseract/lang/por.traineddata.gz",
