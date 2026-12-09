@@ -12,7 +12,7 @@
 <link rel="icon" href="icons/icon-192-b1.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-b1.png">
 <!-- Segurança: o navegador só deixa o app falar com o próprio site (nada é enviado para outros endereços) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data: https://olinda.bcb.gov.br https://economia.awesomeapi.com.br; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <style>
 @font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/plus-jakarta-sans-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/plus-jakarta-sans-latin-500-normal.woff2) format('woff2')}
@@ -110,6 +110,14 @@ input.money,input.mono{font-variant-numeric:tabular-nums}
 .st{font:700 .66rem var(--f-body);padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;white-space:nowrap}
 .st.pend{background:var(--warn-soft);color:var(--warn)}
 .st.ok{background:var(--accent-soft);color:#fff}
+.cambio{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.cambio h3{margin:0;font-size:1rem;display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.cambio .cfg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cambio ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.cambio li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
+.cambio li input{padding:8px 10px;text-align:right}
+.cambio li .ref{grid-column:1/-1;font-size:.78rem;color:var(--muted);margin-top:-4px}
+.cambio .tot{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;border-top:1px solid var(--line);padding-top:8px}
 .total{display:flex;justify-content:space-between;align-items:baseline;padding:4px 4px 0}
 .total span{color:var(--muted);font-weight:600}
 .total b{font-size:1.3rem;font-weight:800;font-variant-numeric:tabular-nums}
@@ -236,6 +244,7 @@ body.digitando .tabbar,body.digitando #toast{display:none}
       <div class="f full" data-k="estabelecimento"><label for="f-est">Estabelecimento <span class="chip" hidden></span></label><input id="f-est" name="estabelecimento"></div>
       <div class="f" data-k="data"><label for="f-data">Data <span class="chip" hidden></span></label><input id="f-data" name="data" class="mono" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" required></div>
       <div class="f" data-k="valor"><label for="f-valor">Valor da nota <span class="chip" hidden></span></label><input id="f-valor" name="valor" class="money" inputmode="decimal" placeholder="0,00" required></div>
+      <div class="f full" data-k="moeda"><label for="f-moeda">Moeda <span class="chip" hidden></span></label><select id="f-moeda" name="moeda"></select></div>
       <div class="regra" id="regra" hidden><div class="t" id="regraT"></div><div class="r" id="regraR"></div></div>
       <div class="f full" data-k="descricao"><label for="f-desc">Descrição na planilha <span class="chip" hidden></span></label><input id="f-desc" name="descricao" placeholder="Ex.: ALMOÇO" autocapitalize="characters"></div>
       <div class="f" data-k="cnpj"><label for="f-cnpj">CNPJ <span class="chip" hidden></span></label><input id="f-cnpj" name="cnpj" class="mono" inputmode="numeric" placeholder="00.000.000/0000-00"></div>
@@ -270,6 +279,17 @@ body.digitando .tabbar,body.digitando #toast{display:none}
         <div class="f full"><label for="r-obs">Observações complementares</label><textarea id="r-obs" rows="3" placeholder="Ex.: 09 a 11/06 Porto Alegre, visita ao cliente"></textarea></div>
       </div>
       <p class="note" style="margin:0">De/Até em branco: o app usa a primeira e a última data das despesas. Data do relatório: hoje.</p>
+    </div>
+    <div class="cambio" id="cambioBox" hidden>
+      <h3><span>Conversão para R$</span><span class="note" style="font-weight:400">cotação do Banco Central (PTAX)</span></h3>
+      <div class="cfg">
+        <div class="f"><label for="cambioData">Dia do envio</label><input id="cambioData" class="mono" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off"></div>
+        <div class="f"><label for="cambioTipo">Cotação</label><select id="cambioTipo"><option value="venda">PTAX venda</option><option value="compra">PTAX compra</option></select></div>
+      </div>
+      <ul id="cambioLista"></ul>
+      <div class="tot"><span>Total a reembolsar</span><b id="cambioTotal">R$ 0,00</b></div>
+      <button type="button" id="cambioAtualizar">Atualizar cotação</button>
+      <p class="note" id="cambioNota" style="margin:0"></p>
     </div>
     <button class="primary" type="button" id="mail" disabled>Enviar por e-mail</button>
     <div id="mailBox" class="alert" hidden style="background:#0d0d0d;border-color:rgba(255,255,255,.35)">
@@ -640,7 +660,9 @@ function renderHeroMini(){const m=$("heroMini");m.textContent="";
   for(const t of [`Almoço até ${brl(limite("limAlmoco"))}`,`Jantar até ${brl(limite("limJantar"))}`]){const s=document.createElement("span");s.textContent=t;m.append(s)}}
 
 /* ---------- Form ---------- */
-const map={estabelecimento:"f-est",cnpj:"f-cnpj",data:"f-data",valor:"f-valor",chave:"f-chave",tipo:"f-tipo",descricao:"f-desc",qtd:"f-qtd"};
+const map={estabelecimento:"f-est",cnpj:"f-cnpj",data:"f-data",valor:"f-valor",chave:"f-chave",tipo:"f-tipo",descricao:"f-desc",qtd:"f-qtd",moeda:"f-moeda"};
+for(const m of MOEDAS){const o=document.createElement("option");o.value=m[0];o.textContent=`${m[0]} · ${m[1]}`;$("f-moeda").append(o)}
+$("f-moeda").addEventListener("change",()=>{chipOf("moeda").hidden=true;atualizarRegra();if(fieldVal("moeda")!=="BRL"&&!cambio.taxas[fieldVal("moeda")])buscarCotacoes([fieldVal("moeda")])});
 for(const t of TIPOS){const o=document.createElement("option");o.value=t.id;o.textContent=t.id;$("f-tipo").append(o)}
 let tipoManual=false, descManual=false;
 function descPadrao(){const t=tipoInfo(fieldVal("tipo"));if(!t) return "";const est=fieldVal("estabelecimento").toUpperCase();
@@ -659,12 +681,17 @@ $("f-desc").addEventListener("input",()=>{descManual=!!$("f-desc").value.trim()}
 $("f-valor").addEventListener("input",atualizarRegra);
 let horaLida="";
 function atualizarRegra(){
-  const box=$("regra"),tipo=fieldVal("tipo"),v=parseMoney($("f-valor").value);
-  if(!tipo||!(v>0)){box.hidden=true;return}
+  const box=$("regra"),tipo=fieldVal("tipo"),vn=parseMoney($("f-valor").value),mo=fieldVal("moeda")||"BRL";
+  if(!tipo||!(vn>0)){box.hidden=true;return}
+  let v=vn;
+  if(mo!=="BRL"){const x=cambio.taxas[mo];
+    if(!(x&&x.taxa>0)){box.hidden=false;box.classList.remove("cap");$("regraT").innerHTML=`Nota em <b>${mo}</b>. O valor em R$ é calculado pela cotação do dia em que você enviar o reembolso.`;$("regraR").textContent="R$ ?";return}
+    v=Math.round(vn*x.taxa*100)/100}
   const r=reembolso(tipo,v);box.hidden=false;box.classList.toggle("cap",r.limitado);
   $("regraT").innerHTML=r.limitado?`Nota de ${brl(v)} passou do limite do <b>${tipo.toLowerCase()}</b> (${brl(r.lim)}).<br>Entra na planilha:`
     :r.lim?`Dentro do limite do ${tipo.toLowerCase()} (${brl(r.lim)}).<br>Entra na planilha:`:`Vai na coluna <b>${tipoInfo(tipo).col}</b>:`;
   $("regraR").textContent=brl(r.valor);
+  if(mo!=="BRL"){const x=cambio.taxas[mo];$("regraT").innerHTML=`${vn.toLocaleString("pt-BR",{style:"currency",currency:mo})} × ${taxaStr(x.taxa)} = ${brl(v)} (câmbio de ${dataBr(x.ref)}).<br>`+$("regraT").innerHTML.replace(/^Nota de .*?passou/,"Passou")}
 }
 function fieldVal(k){if(k==="data") return dataIso($("f-data").value);return $(map[k]).value.trim()}
 /* Date typed as dd/mm/aaaa */
@@ -737,7 +764,7 @@ async function handleImage(blob){
     const r=(data.text||"").replace(/\s/g,"").length>=30?parseReceiptText(data.text):{};
     if(qr){delete r.cnpj;if(qr.valor) delete r.valor;if(qr.dataIso) delete r.data;}
     const incerta=r._dataIncerta;delete r._dataIncerta;
-    fill({estabelecimento:r.estabelecimento,cnpj:r.cnpj,data:r.data,valor:r.valor},"leitura");
+    fill({estabelecimento:r.estabelecimento,cnpj:r.cnpj,data:r.data,valor:r.valor,moeda:r.moeda},"leitura");
     if(incerta) markWarn("data","confira");
     const lembrado=nomePorCnpj(fieldVal("cnpj"));
     if(lembrado) fill({estabelecimento:lembrado},"memória");
@@ -766,7 +793,7 @@ function acharDuplicada(rec){
 }
 function editar(it){
   resetForm(true);editId=it.id;
-  for(const [k,v] of Object.entries({tipo:it.tipo,estabelecimento:it.estabelecimento,cnpj:it.cnpj,data:it.data,valor:it.valorNota,descricao:it.descricao,qtd:it.qtd||1,chave:it.chave})){
+  for(const [k,v] of Object.entries({tipo:it.tipo,estabelecimento:it.estabelecimento,cnpj:it.cnpj,data:it.data,valor:it.valorNota,moeda:it.moeda||"BRL",descricao:it.descricao,qtd:it.qtd||1,chave:it.chave})){
     if(v==null||v==="")continue;setField(k,v)}
   tipoManual=true;descManual=!!it.descricao;markEmpty();atualizarRegra();
   $("save").textContent="Salvar alterações";$("clear").textContent="Cancelar edição";
@@ -783,14 +810,15 @@ $("form").addEventListener("submit",async e=>{
   if(!fieldVal("data")) probs.push("data");
   if(!(valorNota>0)) probs.push("valor");
   if(probs.length){err.textContent="Preencha: "+probs.join(", ")+".";err.hidden=false;markEmpty();return}
-  const tipo=fieldVal("tipo"),r=reembolso(tipo,valorNota);
-  const base={tipo,estabelecimento:fieldVal("estabelecimento"),cnpj:fieldVal("cnpj"),data:fieldVal("data"),valorNota:Math.round(valorNota*100)/100,valor:r.valor,
+  const tipo=fieldVal("tipo"),moeda=fieldVal("moeda")||"BRL",tx=moeda!=="BRL"&&cambio.taxas[moeda];
+  const r=moeda==="BRL"?reembolso(tipo,valorNota):tx&&tx.taxa>0?reembolso(tipo,Math.round(valorNota*tx.taxa*100)/100):{valor:null,limitado:false};
+  const base={tipo,moeda,estabelecimento:fieldVal("estabelecimento"),cnpj:fieldVal("cnpj"),data:fieldVal("data"),valorNota:Math.round(valorNota*100)/100,valor:r.valor,
     limitado:r.limitado,descricao:(fieldVal("descricao")||descPadrao()||tipo).toUpperCase(),qtd:Math.max(1,parseInt(fieldVal("qtd"))||1),chave:$("f-chave").value};
   const dup=acharDuplicada(base);
   if(dup&&!dupOk){dupOk=true;err.textContent=`Parece repetida: ${dup.tipo}, ${fmtDate(dup.data)}, ${brl(dup.valorNota)} já está na lista. Toque em salvar de novo para salvar mesmo assim.`;err.hidden=false;return}
   err.hidden=true;
   lembrarNome(base.cnpj,base.estabelecimento);
-  const msg=r.limitado?`Salva com ${brl(r.valor)} (limite do ${tipo.toLowerCase()})`:"Despesa salva";
+  const msg=moeda!=="BRL"&&r.valor==null?"Despesa salva (valor em R$ pela cotação do dia do envio)":r.limitado?`Salva com ${brl(r.valor)} (limite do ${tipo.toLowerCase()})`:"Despesa salva";
   if(editId){
     try{await store.update(editId,base);toast(r.limitado?msg:"Alterações salvas");resetForm(true);window.scrollTo({top:$("list").offsetTop-10,behavior:"auto"})}
     catch(x){err.textContent="Não consegui salvar. Tente de novo.";err.hidden=false;console.error(x)}
@@ -855,16 +883,18 @@ function visiveis(){
     (!q||semAcento([it.tipo,it.descricao,it.estabelecimento,fmtDate(it.data),it.cnpj,moneyStr(+it.valor),moneyStr(+it.valorNota)].join(" ")).toLowerCase().includes(q)));
 }
 function render(){
+  aplicarCambio();
   const ul=$("ledger"); ul.textContent="";
   const items=sorted(), vis=visiveis(), filtrado=vis.length!==items.length;
   for(const it of [...vis].reverse()){
     const li=document.createElement("li");
     const who=document.createElement("div");who.className="who";
     const tg=document.createElement("span");tg.className="tipo";tg.textContent=it.tipo;who.append(tg,document.createTextNode(it.estabelecimento||it.descricao||""));
-    const val=document.createElement("div");val.className="val";val.textContent=brl(it.valor);
-    if(it.limitado){const s=document.createElement("s");s.textContent="nota "+brl(it.valorNota);val.append(s)}
+    const val=document.createElement("div");val.className="val";const fora=(it.moeda||"BRL")!=="BRL";
+    val.textContent=it.valor==null?"R$ ?":brl(it.valor);
+    if(it.limitado){const s=document.createElement("s");s.textContent="nota "+(fora?brl(it.valorNotaR):brl(it.valorNota));val.append(s)}
     const meta=document.createElement("div");meta.className="meta";
-    meta.textContent=[fmtDate(it.data),it.descricao,(it.qtd>1?`qtde ${it.qtd}`:""),it.limitado?`limitado a ${brl(it.valor)}`:""].filter(Boolean).join(" · ");
+    meta.textContent=[fmtDate(it.data),fora?(+it.valorNota||0).toLocaleString("pt-BR",{style:"currency",currency:it.moeda})+(cambio.taxas[it.moeda]?" × "+taxaStr(cambio.taxas[it.moeda].taxa):" (sem cotação)"):"",it.descricao,(it.qtd>1?`qtde ${it.qtd}`:""),it.limitado?`limitado a ${brl(it.valor)}`:""].filter(Boolean).join(" · ");
     const act=document.createElement("div");act.className="act";
     const del=document.createElement("button");del.type="button";del.textContent="Excluir";
     del.onclick=async()=>{if(!del.classList.contains("confirm")){del.classList.add("confirm");del.textContent="Toque de novo para excluir";setTimeout(()=>{del.classList.remove("confirm");del.textContent="Excluir"},3500);return}
@@ -897,7 +927,82 @@ function render(){
   $("heroSub").textContent=items.length?`${np} ${np===1?"despesa a enviar":"despesas a enviar"}${cortes?` · ${cortes} no limite`:""}${nl?` · ${nl} já ${nl===1?"enviada":"enviadas"}`:""}`:"Fotografe a nota, confira e baixe a planilha.";
   $("tabXlsx").disabled=!items.length;
   $("demoTag").hidden=!items.some(i=>i.demo);
+  cambioRender(vis);
 }
+
+/* ---------- Conversão de moeda estrangeira para R$ ----------
+   Cotação PTAX do Banco Central (fechamento) do dia do envio (padrão: hoje). Sem fechamento no dia: último dia útil.
+   Moedas sem PTAX: AwesomeAPI. Sem internet: digitar a taxa. O valor em R$ (e o limite do almoço/jantar) é
+   recalculado com a cotação do dia em que se presta contas. */
+const PTAX=["USD","EUR","GBP","JPY","CHF","CAD","AUD","DKK","NOK","SEK"];
+const hojeIso=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const cambio={data:hojeIso(),tipo:lsGet("cambioTipo")==="compra"?"compra":"venda",taxas:{},buscando:false,erro:"",dataAuto:true};
+const taxaStr=n=>(+n).toLocaleString("pt-BR",{minimumFractionDigits:4,maximumFractionDigits:6});
+function moedasFora(lista){return [...new Set(lista.map(i=>i.moeda||"BRL").filter(m=>m!=="BRL"))]}
+function aplicarCambio(){for(const it of store.items){const m=it.moeda||"BRL";if(m==="BRL")continue;const x=cambio.taxas[m];
+  if(x&&x.taxa>0){it.valorNotaR=Math.round((+it.valorNota||0)*x.taxa*100)/100;const r=reembolso(it.tipo,it.valorNotaR);it.valor=r.valor;it.limitado=r.limitado}
+  else{it.valor=null;it.valorNotaR=null;it.limitado=false}}}
+function descX(it){const d=it.descricao||it.tipo||"";const m=it.moeda||"BRL";if(m==="BRL")return d;const x=cambio.taxas[m];
+  return `${d} (${m} ${moneyStr(+it.valorNota||0)}${x&&x.taxa>0?" x "+taxaStr(x.taxa):""})`}
+async function getJson(url){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),12000);
+  try{const r=await fetch(url,{signal:ac.signal,cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}}
+const isoMenos=(iso,d)=>{const x=new Date(iso+"T12:00:00");x.setDate(x.getDate()-d);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`};
+async function taxaPtax(m,iso,tipo){
+  const bc=i=>{const [y,mo,d]=i.split("-");return `${mo}-${d}-${y}`};
+  const url=`https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='${m}'&@dataInicial='${bc(isoMenos(iso,12))}'&@dataFinalCotacao='${bc(iso)}'&$format=json&$select=cotacaoCompra,cotacaoVenda,dataHoraCotacao,tipoBoletim`;
+  const v=((await getJson(url)).value||[]).filter(x=>x.tipoBoletim==="Fechamento").sort((a,b)=>String(a.dataHoraCotacao).localeCompare(String(b.dataHoraCotacao)));
+  const u=v[v.length-1];if(!u)throw new Error("sem PTAX");
+  return {taxa:+(tipo==="compra"?u.cotacaoCompra:u.cotacaoVenda),ref:String(u.dataHoraCotacao).slice(0,10),fonte:`PTAX ${tipo} do Banco Central`};
+}
+async function taxaAwesome(m,iso,tipo){
+  const n=iso.replace(/-/g,""),ini=isoMenos(iso,12).replace(/-/g,"");
+  const j=await getJson(`https://economia.awesomeapi.com.br/json/daily/${m}-BRL/15?start_date=${ini}&end_date=${n}`);
+  const u=(Array.isArray(j)?j:[]).map(x=>({...x,ts:+x.timestamp})).filter(x=>x.ts>0).sort((a,b)=>b.ts-a.ts)[0];if(!u)throw new Error("sem cotação");
+  const d=new Date(u.ts*1000);
+  return {taxa:+(tipo==="compra"?u.bid:u.ask),ref:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`,fonte:`cotação de mercado ${tipo} (o BC não tem PTAX desta moeda)`};
+}
+async function buscarCotacoes(extra){
+  const ms=[...new Set([...moedasFora(store.items),...(extra||[])])];if(!ms.length||cambio.buscando)return;
+  cambio.buscando=true;cambio.erro="";cambioRender();
+  const iso=cambio.data,tipo=cambio.tipo,falhas=[];
+  await Promise.all(ms.map(async m=>{
+    try{cambio.taxas[m]=PTAX.includes(m)?await taxaPtax(m,iso,tipo).catch(()=>taxaAwesome(m,iso,tipo)):await taxaAwesome(m,iso,tipo)}
+    catch(e){console.warn(m,e);delete cambio.taxas[m];falhas.push(m)}}));
+  cambio.buscando=false;
+  if(falhas.length)cambio.erro=`Não consegui a cotação de ${falhas.join(", ")}${navigator.onLine===false?" (sem internet)":""}. Digite a taxa ou toque em Atualizar.`;
+  render();atualizarRegra();
+}
+function cambioRender(vis){
+  const box=$("cambioBox");if(!box)return;vis=vis||visiveis();
+  const ms=moedasFora(vis);box.hidden=!ms.length;if(!ms.length)return;
+  if(!cambio.buscando&&!cambio.erro&&moedasFora(store.items).some(m=>!cambio.taxas[m]))setTimeout(buscarCotacoes,0);
+  if(document.activeElement!==$("cambioData"))$("cambioData").value=dataBr(cambio.data);
+  $("cambioTipo").value=cambio.tipo;
+  const ul=$("cambioLista");const foco=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.cm;
+  if(!foco){ul.textContent="";
+  for(const m of ms){const tot=vis.filter(i=>(i.moeda||"BRL")===m).reduce((s,i)=>s+(+i.valorNota||0),0),x=cambio.taxas[m];
+    const li=document.createElement("li");
+    const a=document.createElement("span");a.textContent=`${tot.toLocaleString("pt-BR",{style:"currency",currency:m})} ×`;
+    const inp=document.createElement("input");inp.inputMode="decimal";inp.dataset.cm=m;inp.placeholder=cambio.buscando?"buscando…":"taxa";inp.setAttribute("aria-label",`Taxa de câmbio ${m} para real`);
+    if(x&&x.taxa>0)inp.value=taxaStr(x.taxa);
+    inp.addEventListener("change",()=>{const v=parseMoney(inp.value);if(v>0)cambio.taxas[m]={taxa:v,ref:cambio.data,fonte:"digitada"};else delete cambio.taxas[m];render()});
+    const b=document.createElement("b");b.textContent=x&&x.taxa>0?"= "+brl(Math.round(tot*x.taxa*100)/100):"= R$ ?";
+    const ref=document.createElement("div");ref.className="ref";
+    ref.textContent=x&&x.taxa>0?(x.fonte==="digitada"?"Taxa digitada por você":`1 ${m} = R$ ${taxaStr(x.taxa)} · ${x.fonte} · cotação de ${dataBr(x.ref)}${x.ref!==cambio.data?" (último dia útil com cotação)":""}`):(cambio.buscando?"Buscando cotação…":"Sem cotação");
+    li.append(a,inp,b,ref);ul.append(li)}}
+  const falta=ms.some(m=>!cambio.taxas[m]);$("cambioTotal").textContent=falta?"falta taxa":brl(vis.reduce((s,i)=>s+(+i.valor||0),0));
+  $("cambioAtualizar").disabled=cambio.buscando;$("cambioAtualizar").textContent=cambio.buscando?"Buscando cotação…":"Atualizar cotação";
+  $("cambioNota").textContent=cambio.erro||"Almoço e jantar em outra moeda: o limite vale sobre o valor já em R$. Abriu outro dia? O app busca a cotação de novo para o dia do envio.";
+}
+$("cambioData").addEventListener("input",e=>{const el=e.target,dig=el.value.replace(/\D/g,"").slice(0,8);
+  el.value=dig.length>4?`${dig.slice(0,2)}/${dig.slice(2,4)}/${dig.slice(4)}`:dig.length>2?`${dig.slice(0,2)}/${dig.slice(2)}`:dig;
+  const iso=dataIso(el.value);if(iso&&iso!==cambio.data){if(iso>hojeIso()){toast("Data no futuro: usei hoje");cambio.data=hojeIso()}else cambio.data=iso;cambio.dataAuto=cambio.data===hojeIso();cambio.taxas={};buscarCotacoes()}});
+$("cambioData").addEventListener("blur",()=>{$("cambioData").value=dataBr(cambio.data)});
+$("cambioTipo").addEventListener("change",e=>{cambio.tipo=e.target.value;lsSet("cambioTipo",cambio.tipo);cambio.taxas={};buscarCotacoes()});
+$("cambioAtualizar").onclick=()=>{for(const m in cambio.taxas)if(cambio.taxas[m].fonte!=="digitada")delete cambio.taxas[m];buscarCotacoes()};
+addEventListener("online",()=>{if(moedasFora(store.items).some(m=>!cambio.taxas[m]))buscarCotacoes()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&cambio.dataAuto&&cambio.data!==hojeIso()){cambio.data=hojeIso();cambio.taxas={};buscarCotacoes()}});
+window.__test.cambio=cambio;
 $("busca").addEventListener("input",render);
 document.querySelectorAll(".pill[data-f]").forEach(b=>b.onclick=()=>{filtro=b.dataset.f;document.querySelectorAll(".pill[data-f]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));render()});
 $("tabLista").onclick=()=>$("list").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
@@ -1047,7 +1152,7 @@ function buildXlsx(items){
   cab.forEach((t,i)=>str(14,i,t==="Estacionamento"?"Estacionam.":t,S.th));rowH[14]=22;
   for(let k=0;k<N;k++){
     const r=R0+k,it=items[k];
-    if(it){const d=serial(it.data);d!=null?num(r,A,d,S.tD):str(r,A,it.data||"",S.tD);num(r,B,it.qtd||1,S.tQ);str(r,C,it.descricao||it.tipo||"",S.tT)}
+    if(it){const d=serial(it.data);d!=null?num(r,A,d,S.tD):str(r,A,it.data||"",S.tD);num(r,B,it.qtd||1,S.tQ);str(r,C,descX(it),S.tT)}
     else{blank(r,A,S.tD);blank(r,B,S.tQ);blank(r,C,S.tT)}
     const col=it?COLUNAS.indexOf((tipoInfo(it.tipo)||{col:"Outros"}).col):-1;
     for(let j=0;j<COLUNAS.length;j++){if(it&&j===col)num(r,D+j,(+it.valor||0).toFixed(2),S.tM);else blank(r,D+j,S.tM)}
@@ -1131,8 +1236,11 @@ $("mail").onclick=async()=>{
     // Envio único: a planilha + UM arquivo .zip com as fotos das notas
     if(fotosZ.length)files.push(new File([zip(fotosZ)],nomeArq(items,"zip").replace(/^Reembolso/,"Notas"),{type:MIME.zip}));
     const R=dadosRelatorio(items),total=items.reduce((s,i)=>s+(+i.valor||0),0),p=perfil();
+    const foraM=moedasFora(items),semTx=foraM.filter(m=>!cambio.taxas[m]);
+    if(semTx.length)showDl("Atenção: falta a cotação de "+semTx.join(", ")+". Essas despesas vão sem valor em R$.",true);
+    const cambioTxt=foraM.length&&!semTx.length?` (câmbio: ${foraM.map(m=>{const x=cambio.taxas[m];return `${m} ${taxaStr(x.taxa)}${x.fonte==="digitada"?" digitado":` ${x.fonte.replace(/ \(.*\)$/,"")}, ${dataBr(x.ref)}`}`}).join("; ")})`:"";
     const assunto="Reembolso despesas de viagens corporativas";
-    const texto=`Olá,\n\nSegue o reembolso de despesas de ${fmtDate(R.de)} a ${fmtDate(R.ate)}: ${items.length} ${items.length===1?"despesa":"despesas"}, total ${brl(total)}.\nEm anexo, a planilha${files.length>1?" e o arquivo .zip com as fotos das notas":""}.\n\n${p.nome||""}`.trim();
+    const texto=`Olá,\n\nSegue o reembolso de despesas de ${fmtDate(R.de)} a ${fmtDate(R.ate)}: ${items.length} ${items.length===1?"despesa":"despesas"}, total ${brl(total)}${cambioTxt}.\nEm anexo, a planilha${files.length>1?" e o arquivo .zip com as fotos das notas":""}.\n\n${p.nome||""}`.trim();
     envio={items,files,assunto,texto,para:emails()};
     const nf=fotosZ.length;
     $("mailTxt").innerHTML="";
