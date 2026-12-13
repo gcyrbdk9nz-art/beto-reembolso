@@ -1230,22 +1230,24 @@ $("mail").onclick=async()=>{
   $("dlMsg").hidden=true;$("mailFeito").hidden=true;const items=visiveis();if(!items.length) return;
   const b=$("mail"),old=b.textContent;b.disabled=true;b.textContent="Preparando anexos…";
   try{
-    const files=[new File([buildXlsx(items)],nomeArq(items,"xlsx"),{type:MIME.xlsx})];let falhou=0;const fotosZ=[];
+    const xlsxNome=nomeArq(items,"xlsx"),xlsxDados=buildXlsx(items);
+    const files=[new File([xlsxDados],xlsxNome,{type:MIME.xlsx})];let falhou=0;const fotosZ=[];
     for(const it of items){if(!it.foto) continue;
       try{const bl=await DB.getFoto(it.foto.id);if(!bl) throw 0;fotosZ.push({name:nomeFoto(it),data:new Uint8Array(await bl.arrayBuffer())})}catch(e){falhou++}}
     // Envio único: a planilha + UM arquivo .zip com as fotos das notas
-    if(fotosZ.length)files.push(new File([zip(fotosZ)],nomeArq(items,"zip").replace(/^Reembolso/,"Notas"),{type:MIME.zip}));
+    // A planilha vai também DENTRO do .zip: no iPhone alguns apps de e-mail (ex.: Outlook) descartam o anexo .xlsx da folha de compartilhar.
+    files.push(new File([zip([{name:xlsxNome,data:xlsxDados},...fotosZ])],nomeArq(items,"zip").replace(/^Reembolso/,"Notas"),{type:MIME.zip}));
     const R=dadosRelatorio(items),total=items.reduce((s,i)=>s+(+i.valor||0),0),p=perfil();
     const foraM=moedasFora(items),semTx=foraM.filter(m=>!cambio.taxas[m]);
     if(semTx.length)showDl("Atenção: falta a cotação de "+semTx.join(", ")+". Essas despesas vão sem valor em R$.",true);
     const cambioTxt=foraM.length&&!semTx.length?` (câmbio: ${foraM.map(m=>{const x=cambio.taxas[m];return `${m} ${taxaStr(x.taxa)}${x.fonte==="digitada"?" digitado":` ${x.fonte.replace(/ \(.*\)$/,"")}, ${dataBr(x.ref)}`}`}).join("; ")})`:"";
     const assunto="Reembolso despesas de viagens corporativas";
-    const texto=`Olá,\n\nSegue o reembolso de despesas de ${fmtDate(R.de)} a ${fmtDate(R.ate)}: ${items.length} ${items.length===1?"despesa":"despesas"}, total ${brl(total)}${cambioTxt}.\nEm anexo, a planilha${files.length>1?" e o arquivo .zip com as fotos das notas":""}.\n\n${p.nome||""}`.trim();
+    const texto=`Olá,\n\nSegue o reembolso de despesas de ${fmtDate(R.de)} a ${fmtDate(R.ate)}: ${items.length} ${items.length===1?"despesa":"despesas"}, total ${brl(total)}${cambioTxt}.\nEm anexo, a planilha e o arquivo .zip (com a planilha${fotosZ.length?" e as fotos das notas":""}).\n\n${p.nome||""}`.trim();
     envio={items,files,assunto,texto,para:emails()};
     const nf=fotosZ.length;
     $("mailTxt").innerHTML="";
     const t=document.createElement("div");
-    t.append(`Pronto: planilha${nf?` + .zip com ${nf} ${nf===1?"foto":"fotos"}`:""} (${brl(total)}). `);
+    t.append(`Pronto: planilha + .zip (planilha${nf?` e ${nf} ${nf===1?"foto":"fotos"}`:""}) (${brl(total)}). `);
     if(envio.para.length){const bb=document.createElement("b");bb.textContent=envio.para.join(", ");t.append("Toque em ");const c1=document.createElement("b");c1.textContent="Copiar e-mail";t.append(c1," (",bb,"), depois em ");const c2=document.createElement("b");c2.textContent="Abrir o e-mail";t.append(c2,". No campo ");const pp=document.createElement("b");pp.textContent="Para";t.append(pp,", toque e escolha ");const cc=document.createElement("b");cc.textContent="Colar";t.append(cc,".")}
     else t.append("Dica: salve o e-mail de destino em Meus dados (bonequinho no topo) para ele ficar copiado na hora de enviar.");
     if(falhou) t.append(` ${falhou} foto(s) não puderam ser incluídas.`);
